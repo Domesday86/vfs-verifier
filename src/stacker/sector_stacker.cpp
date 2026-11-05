@@ -410,7 +410,17 @@ void SectorStacker::gatherSector(uint64_t sector, std::vector<std::vector<uint8_
 
 bool SectorStacker::checkAlignment()
 {
-    if (m_sources.size() < 2) return false;
+    if (m_sources.empty()) return false;
+
+    m_alignment.clear();
+    m_alignmentSuspect = false;
+    m_duplicateSuspect = false;
+
+    // A single source has no pairs to compare; it is stacked as it stands
+    if (m_sources.size() == 1) {
+        m_alignmentChecked = true;
+        return true;
+    }
 
     LOG_INFO("Cross-checking the sources against each other over {} EFM sector(s)...", m_outputSectors);
 
@@ -938,6 +948,13 @@ void SectorStacker::reportSources() const
 void SectorStacker::reportAlignment() const
 {
     LOG_INFO("Alignment cross-check:");
+
+    if (m_sources.size() == 1) {
+        LOG_INFO("  Only one source - there are no pairs to cross-check, so the image is taken as it "
+                 "stands");
+        return;
+    }
+
     LOG_INFO("  Decodes of the same disc must agree wherever both recovered a sector");
     LOG_INFO("    {:<40} {:>10} {:>10} {:>10}", "Pair", "Compared", "Disagreed", "Disagree");
 
@@ -992,7 +1009,11 @@ void SectorStacker::reportResult() const
         LOG_WARN("  Recovered but split          : {} - no majority; the first source was taken",
             m_result.split);
     }
-    if (m_options.consensusMode != ConsensusMode::Off) {
+    if (m_sources.size() == 1) {
+        // Consensus needs at least two sources holding the same content
+        LOG_INFO("  Recovered by consensus       : 0 - only one source, so there is nothing for its "
+                 "bad sectors to agree with");
+    } else if (m_options.consensusMode != ConsensusMode::Off) {
         const std::string rule = (m_options.consensusMode == ConsensusMode::Fixed)
             ? fmt::format("{}+ sources agree", m_options.consensusThreshold)
             : "a majority of sources agree";
@@ -1084,7 +1105,9 @@ void SectorStacker::reportResult() const
     LOG_INFO("Improvement:");
     LOG_INFO("  Best single source  : {} with {} bad EFM sector(s)", bestSingleName, bestSingle);
     LOG_INFO("  Stacked output      : {} bad EFM sector(s)", m_result.totalBad());
-    if (bestSingle > m_result.totalBad()) {
+    if (m_sources.size() == 1) {
+        LOG_INFO("  Only one source - the output is that source, so stacking adds nothing to it");
+    } else if (bestSingle > m_result.totalBad()) {
         LOG_INFO("  Stacking recovered {} EFM sector(s) ({}) that the best single source lacked",
             bestSingle - m_result.totalBad(),
             megabytes((bestSingle - m_result.totalBad()) * EFM_SECTOR_SIZE));

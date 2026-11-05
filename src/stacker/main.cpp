@@ -56,8 +56,9 @@ int main(int argc, char *argv[])
     parser.addOption("", "log-level", "Set console log level: trace, debug, info, warn, error, critical, off", true);
     parser.addOption("", "log-file", "Write full debug logging to file", true);
     parser.addPositionalArgument("inputs",
-        "Two or more VFS image files decoded from different copies of the same disc (each bad sector "
-        "map is read from the image path with .bsm appended)");
+        "One or more VFS image files decoded from different copies of the same disc (each bad sector "
+        "map is read from the image path with .bsm appended). A single image is padded, checked and "
+        "given a RESULT as usual, with nothing to compare it against");
 
     if (!parser.parse(argc, argv)) {
         return 1;
@@ -83,8 +84,8 @@ int main(int argc, char *argv[])
     // Get the filename arguments from the parser
     auto inputFilenames = parser.positionalArguments();
 
-    if (inputFilenames.size() < 2) {
-        LOG_WARN("You must specify at least two input VFS image filenames to stack");
+    if (inputFilenames.empty()) {
+        LOG_WARN("You must specify at least one input VFS image filename to stack");
         parser.showHelp();
         return 1;
     }
@@ -131,6 +132,12 @@ int main(int argc, char *argv[])
     if (noConsensus) {
         consensusMode = ConsensusMode::Off;
     } else if (!consensusValue.empty()) {
+        // One source has nothing to agree with, so no threshold could ever be met
+        if (inputFilenames.size() < 2) {
+            LOG_ERROR("--consensus needs two or more input images; with a single source there is "
+                      "nothing for it to agree with");
+            return 1;
+        }
         try {
             const unsigned long value = std::stoul(consensusValue);
             if (value < 2 || value > inputFilenames.size()) {

@@ -222,20 +222,28 @@ difference, and the run ends with a one-line verdict that says which it is.
 ## Usage
 
 ```bash
-vfs-stacker -o <output> <input> <input> [<input>...]
+vfs-stacker -o <output> <input> [<input>...]
 ```
 
 ### Arguments
 
-- `inputs` - two or more VFS image files decoded from different copies of the
+- `inputs` - one or more VFS image files decoded from different copies of the
   same disc. As with the verifier, each bad sector map is read from the image
   path with `.bsm` appended, and a missing map is an error.
+
+A single input is accepted for discs that only have one capture. It is stacked
+as a source with nothing to compare against: there is no alignment cross-check
+and no consensus recovery, every good sector it holds is its own contribution,
+and the output is that source. Everything else still applies - the output is
+padded to the disc length the filesystem describes, the remaining bad sectors are
+classified, and the run ends with the usual RESULT line. `--consensus` is refused
+with one input, since there is nothing for it to act on.
 
 ### Options
 
 - `-h, --help` - Display help information
 - `-o, --output <path>` - Output image; the merged bad sector map is written to `<path>.bsm`
-- `--consensus <n>` - Override the consensus rule, accepting a sector that *every* source flagged as bad when at least `n` sources hold byte-identical content for it (minimum 2, maximum the number of inputs). By default the requirement is a majority of the sources
+- `--consensus <n>` - Override the consensus rule, accepting a sector that *every* source flagged as bad when at least `n` sources hold byte-identical content for it (minimum 2, maximum the number of inputs; refused with a single input). By default the requirement is a majority of the sources
 - `--no-consensus` - Never accept a sector that every source flagged as bad, however many sources agree on its content
 - `--no-pad` - Leave the output at the length the sources reached, instead of padding a short image out to the disc length the filesystem describes
 - `--show-conflicts` - Hex dump the sectors the sources hold different content for, so that decode damage can be told from the sources being different versions of the disc
